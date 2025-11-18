@@ -1,10 +1,12 @@
-import React, { useState, useEffect } from 'react';
-import { NavigationContainer } from '@react-navigation/native';
+import React, { useState, useEffect, useRef } from 'react';
+import { NavigationContainer, NavigationContainerRef } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { Linking } from 'react-native';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { colors } from '../constants/theme';
 import { getStoredToken } from '../services/paymentApi';
+import { kawachService } from '../services/kawachService';
 
 // Screens
 import HomeScreen from '../screens/HomeScreen';
@@ -84,6 +86,7 @@ function MainTabs() {
 
 export default function AppNavigator() {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
+  const navigationRef = useRef<NavigationContainerRef<any>>(null);
 
   useEffect(() => {
     checkAuth();
@@ -94,13 +97,85 @@ export default function AppNavigator() {
     setIsAuthenticated(!!token);
   };
 
+  // Handle deep links for Kawach auto-activation
+  useEffect(() => {
+    // Handle initial URL when app is opened from a link
+    const handleInitialURL = async () => {
+      try {
+        const initialUrl = await Linking.getInitialURL();
+        if (initialUrl) {
+          await handleDeepLink(initialUrl);
+        }
+      } catch (error) {
+        console.error('Error handling initial URL:', error);
+      }
+    };
+
+    // Handle URLs when app is already running
+    const handleURLChange = (event: { url: string }) => {
+      handleDeepLink(event.url);
+    };
+
+    // Set up listeners
+    handleInitialURL();
+    const subscription = Linking.addEventListener('url', handleURLChange);
+
+    // Cleanup
+    return () => {
+      subscription.remove();
+    };
+  }, [isAuthenticated]);
+
+  const handleDeepLink = async (url: string) => {
+    console.log('Deep link received:', url);
+
+    // Check if Kawach is enabled
+    const kawachEnabled = await kawachService.isEnabled();
+    
+    // Extract the actual URL from deep link
+    let targetUrl = url;
+    
+    // Handle different URL schemes
+    if (url.startsWith('urldetect://') || url.startsWith('urldetect:')) {
+      targetUrl = url.replace('urldetect://', '').replace('urldetect:', '');
+    } else if (url.startsWith('http://') || url.startsWith('https://')) {
+      // Direct HTTP/HTTPS link - this is what WhatsApp sends
+      targetUrl = url;
+    }
+
+    // Auto-activate Kawach for any external URL (cold flow)
+    // This ensures protection is always on when links come from WhatsApp or other apps
+    if (targetUrl && (targetUrl.startsWith('http://') || targetUrl.startsWith('https://'))) {
+      console.log('Auto-activating Kawach for URL:', targetUrl);
+      
+      // Enable Kawach if not already enabled
+      if (!kawachEnabled) {
+        await kawachService.enable();
+        console.log('Kawach auto-enabled for incoming link');
+      }
+
+      // Navigate to PhishingDetector screen with the URL
+      // Wait for navigation to be ready
+      if (navigationRef.current?.isReady()) {
+        navigationRef.current.navigate('PhishingDetector', { url: targetUrl });
+      } else {
+        // If navigation isn't ready, wait a bit and try again
+        setTimeout(() => {
+          if (navigationRef.current?.isReady()) {
+            navigationRef.current.navigate('PhishingDetector', { url: targetUrl });
+          }
+        }, 1000);
+      }
+    }
+  };
+
   if (isAuthenticated === null) {
     // Return null or loading screen while checking auth
     return null;
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer ref={navigationRef}>
       <Stack.Navigator
         screenOptions={{
           headerShown: false,

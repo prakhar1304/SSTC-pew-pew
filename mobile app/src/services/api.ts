@@ -62,6 +62,8 @@ class KawachApiService {
    */
   async predict(url: string): Promise<PredictResponse> {
     try {
+        console.log('Predicting URL:'  , url);
+        
       const response = await fetch(`${this.baseURL}/predict`, {
         method: 'POST',
         headers: {
@@ -75,8 +77,11 @@ class KawachApiService {
         const errorText = await response.text();
         throw new Error(`API error: ${response.status} ${response.statusText} - ${errorText}`);
       }
-
+      
       const data = await response.json();
+      response.json().then(data => {
+        console.log('Prediction result:', data);
+      });
       return data;
     } catch (error) {
       console.error('Predict API error:', error);

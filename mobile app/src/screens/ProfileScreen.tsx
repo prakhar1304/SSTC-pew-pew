@@ -6,20 +6,24 @@ import {
   TouchableOpacity,
   ScrollView,
   Alert,
+  Switch,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import Icon from 'react-native-vector-icons/Ionicons';
 import { colors, spacing, borderRadius } from '../constants/theme';
 import { clearAuthData, getStoredUser, getProfile } from '../services/paymentApi';
+import { kawachService } from '../services/kawachService';
 
 export default function ProfileScreen({ navigation }: any) {
   const [user, setUser] = useState<any>(null);
   const [profileData, setProfileData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [kawachEnabled, setKawachEnabled] = useState(true);
 
   useEffect(() => {
     loadUser();
     loadProfile();
+    loadKawachState();
   }, []);
 
   const loadUser = async () => {
@@ -38,6 +42,31 @@ export default function ProfileScreen({ navigation }: any) {
       console.error('Error loading profile:', error);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadKawachState = async () => {
+    try {
+      const enabled = await kawachService.isEnabled();
+      setKawachEnabled(enabled);
+    } catch (error) {
+      console.error('Error loading Kawach state:', error);
+    }
+  };
+
+  const handleKawachToggle = async (value: boolean) => {
+    try {
+      setKawachEnabled(value);
+      if (value) {
+        await kawachService.enable();
+      } else {
+        await kawachService.disable();
+      }
+    } catch (error) {
+      console.error('Error toggling Kawach:', error);
+      // Revert on error
+      setKawachEnabled(!value);
+      Alert.alert('Error', 'Failed to update Kawach protection. Please try again.');
     }
   };
 
@@ -80,6 +109,16 @@ export default function ProfileScreen({ navigation }: any) {
     },
     {
       id: '2',
+      icon: 'shield-checkmark-outline',
+      title: 'Kawach Protection',
+      subtitle: 'Auto-detect phishing links',
+      color: '#4CAF50',
+      hasToggle: true,
+      toggleValue: kawachEnabled,
+      onToggle: handleKawachToggle,
+    },
+    {
+      id: '3',
       icon: 'notifications-outline',
       title: 'Notifications',
       color: colors.primary,
@@ -87,7 +126,7 @@ export default function ProfileScreen({ navigation }: any) {
       toggleValue: true,
     },
     {
-      id: '3',
+      id: '4',
       icon: 'receipt-outline',
       title: 'Transaction History',
       color: colors.success,
@@ -95,21 +134,21 @@ export default function ProfileScreen({ navigation }: any) {
       onPress: () => navigation.navigate('Transactions'),
     },
     {
-      id: '4',
+      id: '5',
       icon: 'card-outline',
       title: 'Payment Methods',
       color: colors.accent,
       hasArrow: true,
     },
     {
-      id: '5',
-      icon: 'shield-checkmark-outline',
+      id: '6',
+      icon: 'lock-closed-outline',
       title: 'Security',
       color: '#2196F3',
       hasArrow: true,
     },
     {
-      id: '6',
+      id: '7',
       icon: 'help-circle-outline',
       title: 'Help & Support',
       color: '#FF9800',
@@ -236,15 +275,25 @@ export default function ProfileScreen({ navigation }: any) {
               style={styles.menuItem}
               activeOpacity={0.7}
               onPress={item.onPress}
+              disabled={item.hasToggle}
             >
               <View style={[styles.menuIcon, { backgroundColor: item.color + '20' }]}>
                 <Icon name={item.icon as any} size={24} color={item.color} />
               </View>
-              <Text style={styles.menuTitle}>{item.title}</Text>
+              <View style={styles.menuTextContainer}>
+                <Text style={styles.menuTitle}>{item.title}</Text>
+                {item.subtitle && (
+                  <Text style={styles.menuSubtitle}>{item.subtitle}</Text>
+                )}
+              </View>
               {item.hasToggle ? (
-                <View style={styles.toggle}>
-                  <View style={[styles.toggleCircle, item.toggleValue && styles.toggleActive]} />
-                </View>
+                <Switch
+                  value={item.toggleValue}
+                  onValueChange={item.onToggle}
+                  trackColor={{ false: colors.border, true: item.color }}
+                  thumbColor={colors.background}
+                  ios_backgroundColor={colors.border}
+                />
               ) : item.hasArrow ? (
                 <Icon
                   name="chevron-forward"
@@ -369,11 +418,19 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginRight: spacing.md,
   },
-  menuTitle: {
+  menuTextContainer: {
     flex: 1,
+    marginRight: spacing.sm,
+  },
+  menuTitle: {
     fontSize: 16,
     fontWeight: '600',
     color: colors.text,
+  },
+  menuSubtitle: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    marginTop: 2,
   },
   toggle: {
     width: 50,
