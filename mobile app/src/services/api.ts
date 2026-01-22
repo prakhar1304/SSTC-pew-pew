@@ -1,5 +1,5 @@
-// Kawach API Configuration - For URL detection/phishing
-const KAWACH_API_BASE_URL = 'https://58b00d150f4e.ngrok-free.app';
+// URL Security Analyzer API Configuration
+const API_BASE_URL = 'https://url-security-analyzer.onrender.com';
 
 // Type definitions based on the API response structure
 export interface PredictRequest {
@@ -39,7 +39,7 @@ export interface PredictionData {
   features: {
     [key: string]: number;
   };
-  "inteligence system": IntelligenceSystem;
+  inteligence_system: IntelligenceSystem;
   behaviour_analysis: BehaviourAnalysis;
 }
 
@@ -48,10 +48,10 @@ export interface PredictResponse {
   prediction: PredictionData;
 }
 
-class KawachApiService {
+class UrlSecurityApiService {
   private baseURL: string;
 
-  constructor(baseURL: string = KAWACH_API_BASE_URL) {
+  constructor(baseURL: string = API_BASE_URL) {
     this.baseURL = baseURL;
   }
 
@@ -62,13 +62,12 @@ class KawachApiService {
    */
   async predict(url: string): Promise<PredictResponse> {
     try {
-        console.log('Predicting URL:'  , url);
-        
+      console.log('Analyzing URL:', url);
+      
       const response = await fetch(`${this.baseURL}/predict`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'ngrok-skip-browser-warning': 'true', // Skip ngrok browser warning
         },
         body: JSON.stringify({ url }),
       });
@@ -79,9 +78,7 @@ class KawachApiService {
       }
       
       const data = await response.json();
-      response.json().then(data => {
-        console.log('Prediction result:', data);
-      });
+      console.log('Prediction result:', data);
       return data;
     } catch (error) {
       console.error('Predict API error:', error);
@@ -90,6 +87,6 @@ class KawachApiService {
   }
 }
 
-// Export singleton instance for Kawach API
-export const kawachApiService = new KawachApiService();
+// Export singleton instance
+export const urlSecurityApiService = new UrlSecurityApiService();
 
